@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Car Gun Game</title>
+
+<style>
+body{
+  margin:0;
+  background:#444;
+  font-family:Arial;
+  overflow:hidden;
+}
+
+/* MENU + GAME OVER */
+#menu,#gameOver{
+  position:fixed;
+  inset:0;
+  background:#111;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  z-index:10;
+}
+
+button{
+  padding:12px 25px;
+  margin:8px;
+  font-size:18px;
+}
+
+/* HUD */
+#hud{
+  position:fixed;
+  top:10px;
+  left:10px;
+  color:white;
+  display:none;
+  z-index:5;
+}
+
+/* ROAD */
+#road{
+  width:300px;
+  height:100vh;
+  background:#222;
+  margin:auto;
+  position:relative;
+  overflow:hidden;
+}
+
+/* PLAYER */
+#player{
+  position:absolute;
+  width:40px;
+  height:70px;
+  background:red;
+  bottom:20px;
+  left:130px;
+  border-radius:6px;
+}
+
+/* ENEMY */
+.enemy{
+  position:absolute;
+  width:40px;
+  height:70px;
+  background:yellow;
+  top:-80px;
+  border-radius:6px;
+}
+
+/* BULLET */
+.bullet{
+  position:absolute;
+  width:6px;
+  height:15px;
+  background:white;
+}
+
+/* FIREWORK */
+.fire{
+  position:absolute;
+  font-size:22px;
+  animation:boom 1s ease-out forwards;
+}
+
+@keyframes boom{
+  0%{transform:scale(0);opacity:1;}
+  100%{transform:scale(2);opacity:0;}
+}
+
+/* MOBILE CONTROLS */
+#controls{
+  position:fixed;
+  bottom:10px;
+  width:100%;
+  display:none;
+  justify-content:space-between;
+  padding:0 20px;
+}
+.ctrl{
+  font-size:26px;
+  padding:10px 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+  <h2>🚗 Car Gun Game</h2>
+  <button onclick="startGame(4)">Easy</button>
+  <button onclick="startGame(7)">Medium</button>
+  <button onclick="startGame(11)">Fast</button>
+</div>
+
+<div id="gameOver" style="display:none;">
+  <h2>Game Over</h2>
+  <p id="finalScore"></p>
+  <p id="bestScore"></p>
+  <button onclick="location.reload()">Restart</button>
+</div>
+
+<div id="hud">
+  ⏱ <span id="time">0</span> |
+  ⭐ <span id="score">0</span>
+</div>
+
+<div id="road">
+  <div id="player"></div>
+</div>
+
+<div id="controls">
+  <button class="ctrl" onclick="moveLeft()">⬅</button>
+  <button class="ctrl" onclick="shoot()">🔫</button>
+  <button class="ctrl" onclick="moveRight()">➡</button>
+</div>
+
+<!-- SOUNDS -->
+<audio id="bgSound" loop preload="auto">
+  <source src="https://assets.mixkit.co/music/preview/mixkit-game-level-music-689.mp3">
+</audio>
+
+<audio id="gunSound" preload="auto">
+  <source src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-gun-shot-161.mp3">
+</audio>
+
+<script>
+const player=document.getElementById("player");
+const road=document.getElementById("road");
+const menu=document.getElementById("menu");
+const hud=document.getElementById("hud");
+const controls=document.getElementById("controls");
+const gameOverBox=document.getElementById("gameOver");
+
+let px=130, speed=6, score=0, time=0;
+let gameOver=false, fireworks=false;
+let best=localStorage.getItem("bestScore")||0;
+
+/* START */
+function startGame(s){
+  speed=s;
+  menu.style.display="none";
+  hud.style.display="block";
+  controls.style.display="flex";
+
+  const bg=document.getElementById("bgSound");
+  bg.currentTime=0;
+  bg.play();
+
+  setInterval(timer,1000);
+  setInterval(createEnemy,900);
+}
+
+/* TIMER */
+function timer(){
+  if(gameOver) return;
+  time++;
+  document.getElementById("time").innerText=time;
+
+  if(time>=50 && !fireworks){
+    fireworks=true;
+    setInterval(firework,400);
+  }
+}
+
+/* MOVE */
+function moveLeft(){ if(px>0) px-=25; player.style.left=px+"px"; }
+function moveRight(){ if(px<260) px+=25; player.style.left=px+"px"; }
+
+/* KEYBOARD */
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft") moveLeft();
+  if(e.key==="ArrowRight") moveRight();
+  if(e.key===" ") shoot();
+});
+
+/* SHOOT */
+function shoot(){
+  if(gameOver) return;
+
+  const gun=document.getElementById("gunSound");
+  gun.pause();
+  gun.currentTime=0;
+  gun.play();
+
+  const b=document.createElement("div");
+  b.className="bullet";
+  b.style.left=px+17+"px";
+  b.style.bottom="90px";
+  road.appendChild(b);
+
+  let y=90;
+  const move=setInterval(()=>{
+    y+=12;
+    b.style.bottom=y+"px";
+
+    document.querySelectorAll(".enemy").forEach(en=>{
+      if(Math.abs(en.offsetLeft-px)<30 &&
+         b.getBoundingClientRect().top<en.getBoundingClientRect().bottom){
+        en.remove();
+        b.remove();
+        score+=10;
+        document.getElementById("score").innerText=score;
+      }
+    });
+
+    if(y>window.innerHeight){ b.remove(); clearInterval(move); }
+  },20);
+}
+
+/* ENEMY */
+function createEnemy(){
+  if(gameOver) return;
+  const e=document.createElement("div");
+  e.className="enemy";
+  e.style.left=Math.random()*260+"px";
+  road.appendChild(e);
+  let y=-80;
+
+  const move=setInterval(()=>{
+    y+=speed;
+    e.style.top=y+"px";
+    if(y>window.innerHeight-120 && Math.abs(e.offsetLeft-px)<35) endGame();
+    if(y>window.innerHeight){ e.remove(); clearInterval(move); }
+  },20);
+}
+
+/* FIREWORK FLOWERS */
+function firework(){
+  for(let i=0;i<6;i++){
+    const f=document.createElement("div");
+    f.className="fire";
+    f.innerText="🌸";
+    f.style.left=Math.random()*260+"px";
+    f.style.top=Math.random()*200+"px";
+    road.appendChild(f);
+    setTimeout(()=>f.remove(),1000);
+  }
+}
+
+/* GAME OVER */
+function endGame(){
+  gameOver=true;
+  document.getElementById("bgSound").pause();
+  gameOverBox.style.display="flex";
+  document.getElementById("finalScore").innerText="Score: "+score;
+  if(score>best){ best=score; localStorage.setItem("bestScore",best); }
+  document.getElementById("bestScore").innerText="Best: "+best;
+}
+</script>
+
+</body>
+</html>
